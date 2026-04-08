@@ -1,0 +1,17 @@
+{
+  "name": "tracq",
+  "private": true,
+  "workspaces": [
+    "apps/web",
+    "packages/proto/typescript"
+  ],
+  "scripts": {
+    "dev": "pnpm --filter @tracq/web dev",
+    "build": "pnpm --filter @tracq/web build",
+    "lint": "pnpm --filter @tracq/web lint",
+    "typecheck": "pnpm --filter @tracq/web typecheck"
+  },
+  "engines": {
+    "node": ">=20"
+  }
+}

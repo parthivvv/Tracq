@@ -1,0 +1,112 @@
+services:
+  # === Infrastructure ===
+  postgres:
+    image: postgres:16-alpine
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: tracq
+      POSTGRES_USER: tracq
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?Set POSTGRES_PASSWORD}
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U tracq"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+
+  clickhouse:
+    image: clickhouse/clickhouse-server:24.8-alpine
+    restart: unless-stopped
+    environment:
+      CLICKHOUSE_DB: tracq
+      CLICKHOUSE_USER: tracq
+      CLICKHOUSE_PASSWORD: ${CLICKHOUSE_PASSWORD:?Set CLICKHOUSE_PASSWORD}
+      CLICKHOUSE_DEFAULT_ACCESS_MANAGEMENT: 1
+    volumes:
+      - clickhouse_data:/var/lib/clickhouse
+    healthcheck:
+      test: ["CMD", "clickhouse-client", "--query", "SELECT 1"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+
+  redis:
+    image: redis:7-alpine
+    restart: unless-stopped
+    command: redis-server --requirepass ${REDIS_PASSWORD:?Set REDIS_PASSWORD}
+    volumes:
+      - redis_data:/data
+    healthcheck:
+      test: ["CMD", "redis-cli", "-a", "${REDIS_PASSWORD}", "ping"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+
+  # === Application ===
+  api:
+    build:
+      context: apps/api
+    restart: unless-stopped
+    depends_on:
+      postgres:
+        condition: service_healthy
+      clickhouse:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+    environment:
+      DATABASE_URL: postgresql+asyncpg://tracq:${POSTGRES_PASSWORD}@postgres:5432/tracq
+      DATABASE_URL_SYNC: postgresql://tracq:${POSTGRES_PASSWORD}@postgres:5432/tracq
+      CLICKHOUSE_URL: http://tracq:${CLICKHOUSE_PASSWORD}@clickhouse:8123/tracq
+      REDIS_URL: redis://:${REDIS_PASSWORD}@redis:6379/0
+      JWT_SECRET: ${JWT_SECRET:?Set JWT_SECRET}
+      CORS_ORIGINS: '["https://${DOMAIN:-localhost}","http://localhost:3000"]'
+      DEBUG: "false"
+    expose:
+      - "8000"
+
+  web:
+    build:
+      context: apps/web
+      args:
+        NEXT_PUBLIC_API_URL: https://${DOMAIN:-localhost}/api
+    restart: unless-stopped
+    depends_on:
+      - api
+    expose:
+      - "3000"
+
+  worker:
+    build:
+      context: apps/worker
+    restart: unless-stopped
+    depends_on:
+      redis:
+        condition: service_healthy
+    environment:
+      REDIS_URL: redis://:${REDIS_PASSWORD}@redis:6379/0
+      DATABASE_URL: postgresql+asyncpg://tracq:${POSTGRES_PASSWORD}@postgres:5432/tracq
+      CLICKHOUSE_URL: http://tracq:${CLICKHOUSE_PASSWORD}@clickhouse:8123/tracq
+
+  # === Reverse Proxy ===
+  caddy:
+    image: caddy:2-alpine
+    restart: unless-stopped
+    ports:
+      - "80:80"
+      - "443:443"
+    volumes:
+      - ./Caddyfile:/etc/caddy/Caddyfile:ro
+      - caddy_data:/data
+      - caddy_config:/config
+    depends_on:
+      - api
+      - web
+
+volumes:
+  postgres_data:
+  clickhouse_data:
+  redis_data:
+  caddy_data:
+  caddy_config:

@@ -1,0 +1,40 @@
+[project]
+name = "tracq"
+version = "0.1.0"
+description = "QA platform for AI agents"
+requires-python = ">=3.12"
+
+[tool.uv.workspace]
+members = [
+    "apps/api",
+    "apps/worker",
+    "packages/contracts",
+]
+
+[tool.ruff]
+target-version = "py312"
+line-length = 100
+
+[tool.ruff.lint]
+select = ["E", "F", "I", "N", "W", "UP", "B", "SIM"]
+ignore = [
+    "B008",   # Depends() in defaults is standard FastAPI
+    "UP042",  # str enum is valid for SQLAlchemy Enum mapping
+]
+
+[tool.ruff.lint.per-file-ignores]
+"apps/api/app/services/conversations/scenario_generator.py" = ["E501"]
+"apps/api/app/services/conversations/judge.py" = ["E501"]
+
+[tool.ruff.lint.isort]
+known-first-party = ["app", "tracq_contracts"]
+
+[tool.mypy]
+python_version = "3.12"
+strict = true
+warn_return_any = true
+warn_unused_configs = true
+
+[tool.pytest.ini_options]
+asyncio_mode = "auto"
+testpaths = ["tests"]

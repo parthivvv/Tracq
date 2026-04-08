@@ -1,0 +1,51 @@
+# Dependencies
+node_modules/
+.pnpm-store/
+__pycache__/
+*.pyc
+.venv/
+*.egg-info/
+
+# Build
+.next/
+out/
+dist/
+build/
+*.so
+
+# Environment
+.env
+.env.local
+.env.*.local
+
+# IDE
+.vscode/
+.idea/
+*.swp
+*.swo
+.DS_Store
+
+# Testing
+.coverage
+htmlcov/
+.pytest_cache/
+
+# Docker volumes
+data/
+
+# Logs
+*.log
+
+# Secrets
+*.pem
+*.key
+
+# Claude Code
+.claude/
+
+# Cursor
+.cursor/
+
+# Linting caches
+.mypy_cache/
+.ruff_cache/
